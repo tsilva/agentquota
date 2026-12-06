@@ -59,13 +59,6 @@ if name == 'gh':
         sys.exit(17)
     if args[:2] == ['repo', 'view']:
         print('tsilva/agentquota')
-    elif args[:2] == ['release', 'download']:
-        output = pathlib.Path(args[args.index('--dir') + 1])
-        output.mkdir()
-        for source in pathlib.Path('dist').iterdir():
-            shutil.copy2(source, output / source.name)
-        if os.environ.get('STUB_CORRUPT_DOWNLOAD'):
-            next(output.glob('*.dmg')).write_bytes(b'corrupt download')
     elif args and args[0] == 'api':
         if '--method' in args and os.environ.get('STUB_TAG_CREATE_FAILURE'):
             sys.exit(17)
@@ -295,18 +288,21 @@ sys.exit(91)  # Stop before any compilation, signing or packaging.
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(any(x[:3] == ['gh', 'release', 'create'] for x in self.commands()))
 
-    def test_fresh_downloads_match_validated_candidate(self):
-        self.candidate()
-        self.assertEqual(self.candidate_gate().returncode, 0)
-        result = self.publication_step('Verify published tag and fresh release downloads')
-        self.assertEqual(result.returncode, 0, result.stderr)
-
-    def test_corrupt_fresh_downloads_fail_verification(self):
-        self.candidate()
-        self.assertEqual(self.candidate_gate().returncode, 0)
-        self.env['STUB_CORRUPT_DOWNLOAD'] = '1'
-        result = self.publication_step('Verify published tag and fresh release downloads')
-        self.assertNotEqual(result.returncode, 0)
+    def test_published_asset_verification_uses_the_validated_candidate(self):
+        lines = (ROOT / '.github/workflows/release.yml').read_text().splitlines()
+        publish = lines.index('      - name: Publish GitHub Release and exact validated assets')
+        verify = lines.index('      - name: Verify the published tag and DMG')
+        self.assertLess(publish, verify)
+        self.assertRegex(
+            lines[verify + 1],
+            r'^        uses: tsilva/\.github/\.github/actions/publish-github-package-release/verify-assets@[0-9a-f]{40}$',
+        )
+        self.assertEqual(lines[verify + 2:verify + 6], [
+            '        with:',
+            '          tag: ${{ needs.build.outputs.tag }}',
+            '          commit: ${{ inputs.ref }}',
+            '          asset: AgentQuota-${{ needs.build.outputs.version }}-macOS-arm64.dmg',
+        ])
 
 
 if __name__ == '__main__':
