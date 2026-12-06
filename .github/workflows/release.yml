@@ -117,15 +117,13 @@ jobs:
             --verify-tag --target "$RELEASE_SHA" --title "AgentQuota $RELEASE_VERSION" \
             --generate-notes --notes "$notice" --fail-on-no-commits --latest
 
-      - name: Verify published tag and fresh release downloads
+      - name: Show the published release metadata
         shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')" == "$RELEASE_SHA" ]] || exit 1
-          artifact="AgentQuota-$RELEASE_VERSION-macOS-arm64.dmg"
-          gh release view "$RELEASE_TAG" --json url,isDraft,assets
-          gh release download "$RELEASE_TAG" --dir published \
-            --pattern "$artifact" --pattern "$artifact.sha256"
-          cmp "dist/$artifact.sha256" "published/$artifact.sha256"
-          cd published
-          sha256sum --check "$artifact.sha256"
+        run: gh release view "$RELEASE_TAG" --json url,isDraft,assets
+
+      - name: Verify the published tag and DMG
+        uses: tsilva/.github/.github/actions/publish-github-package-release/verify-assets@12835a045cc6dbaecb928e9d318f076fdc236a20
+        with:
+          tag: ${{ needs.build.outputs.tag }}
+          commit: ${{ inputs.ref }}
+          asset: AgentQuota-${{ needs.build.outputs.version }}-macOS-arm64.dmg
