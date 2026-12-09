@@ -10,11 +10,11 @@
 When specifications exist, use `$private-skills_specs-author` for substantive work and
 specification changes. Follow its shared read/reuse cadence, provisional-scenario
 guidance, proportional detail, decision-based approval, and closing intent check.
-The maintained procedure is `/Users/tsilva/.codex/skills/private-skills/private-skills_specs-author/SKILL.md`.
+The maintained procedure is `/Users/tsilva/.agents/skills/private-skills_specs-author/SKILL.md`.
 
 ## Shared release procedure
 
 The project `agentquota_build-release` skill composes `$private-skills_release-workflow` from
-`/Users/tsilva/.codex/skills/private-skills/private-skills_release-workflow/SKILL.md`.
+`/Users/tsilva/.agents/skills/private-skills_release-workflow/SKILL.md`.
 Read both for release work; keep project commands, version policy, artifact
 requirements, and approval gates in the project adapter.
