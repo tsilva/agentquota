@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo.png" alt="AgentQuota" width="520" />
+  <img src="logo.png" alt="AgentQuota" width="280" />
   <br />
   <!-- repo-tagline:start -->
   <strong>🤖 Know your Codex quota at a glance 📊</strong>
