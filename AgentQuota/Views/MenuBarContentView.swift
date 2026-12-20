@@ -2,260 +2,215 @@ import AppKit
 import SwiftUI
 
 struct MenuBarContentView: View {
-    @ObservedObject var store: QuotaStore
+    @ObservedObject var runtime: AgentQuotaRuntime
     let openSettings: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             header
-
-            if let snapshot = store.snapshot, !snapshot.windows.isEmpty {
-                quotaContent(snapshot)
-            } else if store.connectionState.recoveryMessage == nil {
-                loadingContent
+            if let store = runtime.selectedStore {
+                details(store)
+            } else {
+                overview
             }
-
-            if let message = store.connectionState.recoveryMessage {
-                recoveryContent(message)
-            } else if store.isSnapshotStale {
-                staleContent
-            }
-
             footer
         }
         .padding(20)
         .frame(width: 400)
-        .onAppear {
-            store.popoverOpened()
-        }
     }
 
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Codex")
-                    .font(.title2.weight(.semibold))
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(connectionColor)
-                        .frame(width: 7, height: 7)
-                    Text(planAndConnectionText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4) {
+                    if let provider = runtime.selection {
+                        ProviderIcon(provider: provider)
+                    } else {
+                        Image(systemName: "square.3.layers.3d")
+                    }
+                    Menu {
+                        Picker("Provider", selection: $runtime.selection) {
+                            Label("All providers", systemImage: "square.3.layers.3d")
+                                .tag(QuotaProvider?.none)
+                            ForEach(runtime.stores, id: \.provider) { store in
+                                Label(menuLabel(store), systemImage: store.provider.symbol)
+                                    .tag(Optional(store.provider))
+                            }
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        Text(runtime.selection?.rawValue ?? "All providers")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.visible)
+                    .controlSize(.large)
+                    .fixedSize()
+                    .help("Choose the quota shown in the menu bar")
+                }
+                .font(.title2.weight(.semibold))
+                if let store = runtime.selectedStore {
+                    HStack(spacing: 6) {
+                        statusDot(store)
+                        Text(statusText(store))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
 
             Spacer()
-
-            Menu {
-                Button("Refresh", systemImage: "arrow.clockwise") {
-                    Task { await store.forceRefresh() }
-                }
-                Divider()
-                Button("Settings…", systemImage: "gearshape") {
-                    openSettings()
-                }
-                Divider()
-                Button("About AgentQuota", systemImage: "info.circle") {
-                    NSApplication.shared.orderFrontStandardAboutPanel(nil)
-                    NSApplication.shared.activate()
-                }
-                Divider()
-                Button("Quit AgentQuota", systemImage: "power") {
-                    store.shutdown()
-                    NSApplication.shared.terminate(nil)
-                }
-                .keyboardShortcut("q")
-            } label: {
+            Button(action: openSettings) {
                 Image(systemName: "gearshape")
                     .font(.title3)
                     .frame(width: 28, height: 28)
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("AgentQuota actions")
+            .buttonStyle(.borderless)
+            .help("Settings")
+            .accessibilityLabel("Settings")
+            .keyboardShortcut(",", modifiers: .command)
         }
     }
 
-    private func quotaContent(_ snapshot: QuotaSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 17) {
-            ForEach(Array(snapshot.windows.enumerated()), id: \.element.id) { index, window in
-                if index > 0 {
-                    Divider()
+    private func menuLabel(_ store: QuotaStore) -> String {
+        let value = store.snapshot == nil ? store.connectionState.label : store.menuBarText
+        return "\(store.provider.rawValue)   \(value)" + (store.isSnapshotStale ? " (cached)" : "")
+    }
+
+    private func statusText(_ store: QuotaStore) -> String {
+        let name = store.provider == .claude ? "Claude Code" : (store.snapshot?.planName ?? "Plan unavailable")
+        let state = store.isSnapshotStale ? "Cached" :
+            (store.provider == .claude && store.connectionState.isConnected ? "Reporting" : store.connectionState.label)
+        return "\(name) · \(state)"
+    }
+
+    private func statusDot(_ store: QuotaStore) -> some View {
+        let color: Color = store.isSnapshotStale || store.connectionState.recoveryMessage != nil
+            ? .orange : (store.connectionState.isConnected ? .green : .secondary)
+        return Circle().fill(color).frame(width: 7, height: 7)
+    }
+
+    @ViewBuilder
+    private func details(_ store: QuotaStore) -> some View {
+        if let snapshot = store.snapshot {
+            ForEach(snapshot.windows, id: \.id) { window in
+                if window.id != snapshot.windows.first?.id { Divider() }
+                QuotaWindowView(window: window, now: store.currentDate,
+                                color: Color(nsColor: store.provider.meterColor),
+                                forecastDate: store.forecastDate)
+            }
+        } else if store.provider == .claude {
+            if runtime.claudePoller.isChecking {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("Checking Claude usage…")
                 }
-                QuotaWindowView(window: window, now: store.currentDate)
+            } else if runtime.claudePoller.issue == nil {
+                Text(runtime.claudePoller.directory == nil
+                     ? "Choose a trusted Claude Code folder in Settings for automatic refreshes."
+                     : "Turn on Check every minute in Claude Code settings to resume automatic checks.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else if store.connectionState.recoveryMessage == nil {
+            HStack {
+                ProgressView().controlSize(.small)
+                Text(store.connectionState.label).foregroundStyle(.secondary)
             }
         }
-    }
 
-    private var loadingContent: some View {
-        HStack(spacing: 10) {
-            ProgressView()
-                .controlSize(.small)
-            Text(store.connectionState.label)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 14)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func recoveryContent(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(message, systemImage: recoverySymbol)
+        if store.provider == .claude, let issue = runtime.claudePoller.issue {
+            Label(issue, systemImage: "exclamationmark.triangle")
                 .font(.callout)
                 .foregroundStyle(.orange)
                 .fixedSize(horizontal: false, vertical: true)
-
-            HStack {
-                Button("Retry") {
-                    store.retry()
-                }
-                .buttonStyle(.borderedProminent)
-
-                Spacer()
-
-                Button("Quit") {
-                    store.shutdown()
-                    NSApplication.shared.terminate(nil)
-                }
-                .buttonStyle(.borderless)
-            }
         }
-        .padding(12)
-        .background(.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+
+        if let message = store.connectionState.recoveryMessage {
+            VStack(alignment: .leading, spacing: 12) {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Retry") { store.retry() }.buttonStyle(.borderedProminent)
+            }
+            .padding(12)
+            .background(.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+        } else if store.isSnapshotStale {
+            Label(store.provider == .claude
+                  ? "Forecast based on the last Claude Code report."
+                  : "Showing cached quota from more than two minutes ago.",
+                  systemImage: "clock")
+                .font(.callout)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
-    private var staleContent: some View {
-        Label(
-            "Showing cached quota from more than two minutes ago.",
-            systemImage: "exclamationmark.triangle.fill"
-        )
-        .font(.callout)
-        .foregroundStyle(.orange)
-        .fixedSize(horizontal: false, vertical: true)
+    private var overview: some View {
+        ForEach(runtime.stores, id: \.provider) { store in
+            if store.provider != runtime.stores.first?.provider { Divider() }
+            Button {
+                runtime.selection = store.provider
+            } label: {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        ProviderIcon(provider: store.provider)
+                        Text(store.provider.rawValue)
+                        statusDot(store)
+                        Spacer()
+                        if store.isSnapshotStale {
+                            Text("Cached").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Image(systemName: "chevron.right").font(.callout).foregroundStyle(.secondary)
+                    }
+                    .font(.title2.weight(.semibold))
+                    if let snapshot = store.snapshot {
+                        ForEach(snapshot.windows) { window in
+                            VStack(spacing: 5) {
+                                HStack {
+                                    Text(window.durationLabel)
+                                    Spacer()
+                                    Text("\(window.remainingPercent)% remaining").monospacedDigit()
+                                }
+                                .font(.body.weight(.medium))
+                                QuotaUsageBar(
+                                    usedPercent: Double(100 - window.remainingPercent),
+                                    projection: store.forecastDate.flatMap { window.usageProjection(relativeTo: $0) },
+                                    color: Color(nsColor: store.provider.meterColor), compact: true
+                                )
+                            }
+                        }
+                    } else {
+                        Text(store.connectionState == .waitingForClaude ? "Set up Claude Code" : store.connectionState.label)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("\(statusText(store)) · \(store.lastUpdatedDescription)")
+            .accessibilityHint("Show \(store.provider.rawValue) details")
+        }
     }
 
     private var footer: some View {
-        VStack(spacing: 12) {
+        let refreshing = runtime.claudePoller.isChecking || runtime.stores.contains { $0.isRefreshing }
+        let meter = runtime.meterStore
+        return VStack(spacing: 12) {
             Divider()
-
             HStack(spacing: 8) {
-                Button {
-                    Task { await store.forceRefresh() }
-                } label: {
+                Button(action: runtime.refresh) {
                     Image(systemName: "arrow.clockwise")
-                        .symbolEffect(
-                            .rotate.clockwise,
-                            options: .repeat(.continuous),
-                            isActive: store.isRefreshing
-                        )
+                        .symbolEffect(.rotate.clockwise, options: .repeat(.continuous), isActive: refreshing)
                 }
                 .buttonStyle(.borderless)
-                .help(store.isRefreshing ? "Refreshing quota" : "Force refresh quota")
-                .accessibilityLabel(store.isRefreshing ? "Refreshing quota" : "Refresh quota")
-
-                Text(store.lastUpdatedDescription)
+                .help("Refresh quota")
+                .accessibilityLabel("Refresh quota")
+                Text(meter.lastUpdatedDescription)
                     .foregroundStyle(.secondary)
                     .font(.callout)
-
+                    .help("Menu bar · \(meter.provider.rawValue)")
+                    .accessibilityLabel("\(meter.provider.rawValue) · \(meter.lastUpdatedDescription)")
                 Spacer()
             }
-        }
-    }
-
-    private var planAndConnectionText: String {
-        let planName = store.snapshot?.planName ?? "Plan unavailable"
-        return "\(planName) · \(store.connectionState.label)"
-    }
-
-    private var connectionColor: Color {
-        switch store.connectionState {
-        case .connected:
-            return .green
-        case .connecting, .locating, .retrying:
-            return .blue
-        case .codexMissing, .authenticationRequired, .unsupported, .failed:
-            return .orange
-        case .idle, .stopped:
-            return .secondary
-        }
-    }
-
-    private var recoverySymbol: String {
-        switch store.connectionState {
-        case .codexMissing:
-            return "terminal"
-        case .authenticationRequired:
-            return "person.crop.circle.badge.exclamationmark"
-        case .unsupported:
-            return "arrow.down.circle"
-        default:
-            return "wifi.exclamationmark"
-        }
-    }
-}
-
-struct CodexSettingsView: View {
-    @ObservedObject var settings: CodexExecutableSettings
-    let didSelectExecutable: () -> Void
-
-    @State private var selectionError: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Codex executable")
-                .font(.title2.weight(.semibold))
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("AgentQuota uses this executable for quota reporting.")
-                    .foregroundStyle(.secondary)
-                Text(settings.selectedExecutableURL?.path ?? "No executable selected")
-                    .font(.system(.body, design: .monospaced))
-                    .textSelection(.enabled)
-                    .lineLimit(2)
-            }
-
-            if let error = selectionError ?? settings.errorMessage {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            HStack {
-                Spacer()
-                Button("Choose Codex…") {
-                    chooseExecutable()
-                }
-                .buttonStyle(.borderedProminent)
-            }
-        }
-        .padding(24)
-        .frame(width: 520)
-    }
-
-    private func chooseExecutable() {
-        let panel = NSOpenPanel()
-        panel.title = "Choose the Codex executable"
-        panel.message = "Select the Codex command AgentQuota should use."
-        panel.prompt = "Use Codex"
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.directoryURL = settings.selectedExecutableURL?.deletingLastPathComponent()
-
-        guard panel.runModal() == .OK, let executableURL = panel.url else {
-            return
-        }
-
-        do {
-            try settings.selectExecutable(executableURL)
-            selectionError = nil
-            didSelectExecutable()
-        } catch {
-            selectionError = error.localizedDescription
         }
     }
 }
@@ -263,6 +218,8 @@ struct CodexSettingsView: View {
 private struct QuotaWindowView: View {
     let window: QuotaWindow
     let now: Date
+    let color: Color
+    let forecastDate: Date?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -270,7 +227,7 @@ private struct QuotaWindowView: View {
                 Text(window.durationLabel == "Quota window" ? "Quota window" : "\(window.durationLabel) quota")
                     .font(.headline)
                 Spacer()
-                Text("\(window.remainingPercent)% remaining now")
+                Text("\(window.remainingPercent)% remaining")
                     .font(.headline)
                     .monospacedDigit()
             }
@@ -278,18 +235,13 @@ private struct QuotaWindowView: View {
             ZStack(alignment: .bottomLeading) {
                 QuotaUsageBar(
                     usedPercent: Double(100 - window.remainingPercent),
-                    projection: projection
+                    projection: projection, color: color
                 )
                 usageLegend
                     .padding(.trailing, 100)
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                if projection != nil {
-                    Text("At this pace")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
                 Text(forecastSummary)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(forecastColor)
@@ -307,25 +259,25 @@ private struct QuotaWindowView: View {
     }
 
     private var forecast: QuotaExhaustionForecast {
-        window.exhaustionForecast(relativeTo: now)
+        forecastDate.map { window.exhaustionForecast(relativeTo: $0) } ?? .unavailable
     }
 
     private var projection: QuotaUsageProjection? {
-        window.usageProjection(relativeTo: now)
+        forecastDate.flatMap { window.usageProjection(relativeTo: $0) }
     }
 
     private var usageLegend: some View {
         HStack(spacing: 12) {
             HStack(spacing: 5) {
                 Image(systemName: "square.fill")
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(color)
                     .accessibilityHidden(true)
                 Text("Used so far")
             }
             if let projection {
                 HStack(spacing: 5) {
                     Canvas { context, size in
-                        drawQuotaForecast(in: CGRect(origin: .zero, size: size), color: .blue, context: context)
+                        drawQuotaForecast(in: CGRect(origin: .zero, size: size), color: color, context: context)
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 3))
                     .frame(width: 13, height: 13)
@@ -358,7 +310,10 @@ private struct QuotaWindowView: View {
             text += "\n\(QuotaUsageProjection.percentDescription(projection.projectedUsedPercent)) total usage expected by reset."
         }
         if let runOut = forecast.localRunOutDescription() {
-            text += "\n\(forecast.statusDescription(relativeTo: now))\nEstimated run-out: \(runOut)"
+            if case let .runsOut(at) = forecast, at > now {
+                text += "\n\(forecast.statusDescription(relativeTo: now))"
+            }
+            text += "\nEstimated run-out: \(runOut)"
         }
         if let projection, projection.projectedUsedPercent > QuotaUsageBar.scaleMaximum {
             text += "\nThe bar continues beyond its visible 125% scale."
@@ -369,7 +324,7 @@ private struct QuotaWindowView: View {
     private var forecastColor: Color {
         switch forecast {
         case .unusedAtReset:
-            return .orange
+            return .primary
         case .runsOut, .exhausted:
             return .red
         case .lastsUntilReset, .unavailable:
@@ -385,6 +340,8 @@ private struct QuotaUsageBar: View {
 
     let usedPercent: Double
     let projection: QuotaUsageProjection?
+    let color: Color
+    var compact = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -395,7 +352,7 @@ private struct QuotaUsageBar: View {
 
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in
-                    let track = CGRect(x: 0, y: 5, width: size.width, height: 20)
+                    let track = CGRect(x: 0, y: 5, width: size.width, height: compact ? 12 : 20)
                     let outline = RoundedRectangle(cornerRadius: 7).path(in: track)
                     context.fill(outline, with: .color(.primary.opacity(0.10)))
                     context.stroke(outline, with: .color(.primary.opacity(0.15)), lineWidth: 0.5)
@@ -406,7 +363,7 @@ private struct QuotaUsageBar: View {
                         Path(CGRect(x: 0, y: track.minY,
                                     width: size.width * usedPercent / Self.scaleMaximum,
                                     height: track.height)),
-                        with: .color(.blue)
+                        with: .color(color)
                     )
                     if let projection {
                         let forecastStart = size.width * usedPercent / Self.scaleMaximum
@@ -414,7 +371,7 @@ private struct QuotaUsageBar: View {
                             / Self.scaleMaximum
                         drawQuotaForecast(in: CGRect(x: forecastStart, y: track.minY,
                                                      width: max(forecastEnd - forecastStart, 0), height: track.height),
-                                          color: .blue, context: fills)
+                                          color: color, context: fills)
                         if projection.overQuotaPercent > 0 {
                             drawQuotaForecast(in: CGRect(x: limitX, y: track.minY,
                                                          width: max(endpointX - limitX, 0), height: track.height),
@@ -424,7 +381,7 @@ private struct QuotaUsageBar: View {
 
                     var limit = Path()
                     limit.move(to: CGPoint(x: limitX, y: 0))
-                    limit.addLine(to: CGPoint(x: limitX, y: 30))
+                    limit.addLine(to: CGPoint(x: limitX, y: track.maxY + 5))
                     context.stroke(limit, with: .color(.primary.opacity(0.85)),
                                    style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
 
@@ -434,16 +391,18 @@ private struct QuotaUsageBar: View {
                     Image(systemName: "chevron.right.2")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.white)
-                        .position(x: width - 9, y: 15)
+                        .position(x: width - 9, y: compact ? 11 : 15)
                 }
 
-                Text("Quota limit")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .position(x: limitX, y: 41)
+                if !compact {
+                    Text("Quota limit")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .position(x: limitX, y: 41)
+                }
             }
         }
-        .frame(height: 49)
+        .frame(height: compact ? 22 : 49)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Quota usage and forecast")
         .accessibilityValue(accessibilityDescription)
@@ -478,4 +437,26 @@ private func drawQuotaForecast(in rect: CGRect, color: Color, context: GraphicsC
         lines.addLine(to: CGPoint(x: x + rect.height, y: rect.minY))
     }
     clipped.stroke(lines, with: .color(color.opacity(0.85)), lineWidth: 1)
+}
+
+struct ProviderIcon: View {
+    let provider: QuotaProvider
+
+    var body: some View {
+        ZStack {
+            switch provider {
+            case .claude:
+                ForEach(0..<6) { index in
+                    Capsule()
+                        .frame(width: 1.8, height: 19)
+                        .rotationEffect(.degrees(Double(index) * 30))
+                }
+            case .codex:
+                Image(systemName: provider.symbol)
+            }
+        }
+        .frame(width: 22, height: 22)
+        .foregroundStyle(Color(nsColor: provider.meterColor))
+        .accessibilityHidden(true)
+    }
 }

@@ -4,6 +4,18 @@ import XCTest
 
 @MainActor
 final class AgentQuotaAppTests: XCTestCase {
+    func testCachedClaudeMeterRetainsProjectionAndMarksCachedPercentage() {
+        let projection = QuotaUsageProjection(usedPercent: 35, projectedUsedPercent: 78)
+        let cached = MenuBarQuotaMeter.image(remainingPercent: 65, isStale: true,
+                                             projection: projection, provider: .claude)
+        let clock = MenuBarQuotaMeter.image(remainingPercent: 65, isStale: true, provider: .claude)
+        let live = MenuBarQuotaMeter.image(remainingPercent: 65, isStale: false,
+                                          projection: projection, provider: .claude)
+        XCTAssertEqual(cached.size, live.size)
+        XCTAssertNotEqual(cached.tiffRepresentation, clock.tiffRepresentation)
+        XCTAssertNotEqual(cached.tiffRepresentation, live.tiffRepresentation)
+    }
+
     func testForecastUsesTheSameFootprintAndStaleDataHidesTheProjection() throws {
         let base = MenuBarQuotaMeter.image(remainingPercent: 65, isStale: false)
         let stale = MenuBarQuotaMeter.image(remainingPercent: 65, isStale: true)

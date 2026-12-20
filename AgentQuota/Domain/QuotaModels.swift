@@ -1,5 +1,23 @@
 import Foundation
 
+enum QuotaProvider: String, CaseIterable {
+    case codex = "Codex"
+    case claude = "Claude"
+}
+
+enum QuotaEvent: Equatable, Sendable {
+    case rateLimitsUpdated
+    case malformedResponse(String)
+    case processExited(Int32)
+}
+
+protocol QuotaClient: AnyObject, Sendable {
+    var events: AsyncStream<QuotaEvent> { get }
+    func connect() async throws
+    func readQuota() async throws -> QuotaSnapshot
+    func disconnect()
+}
+
 struct QuotaSnapshot: Equatable, Sendable {
     let planName: String
     let windows: [QuotaWindow]

@@ -4,6 +4,47 @@ import XCTest
 
 @MainActor
 final class QuotaStoreTests: XCTestCase {
+    func testOverviewPrefersFreshQuotaAndRemembersProviderSelection() async throws {
+        let suite = "AgentQuotaTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let now = Date(timeIntervalSince1970: 10_000)
+        let codexClient = FakeQuotaClient(readResults: [.success(snapshot(remaining: 66, updatedAt: now))])
+        let claudeClient = FakeQuotaClient(readResults: [
+            .success(snapshot(remaining: 42, updatedAt: now.addingTimeInterval(-180))),
+            .success(snapshot(remaining: 42, updatedAt: now)),
+            .failure(ClaudeReportError.waiting)
+        ])
+        let codex = QuotaStore(clientFactory: { codexClient }, now: { now })
+        let claude = QuotaStore(provider: .claude, clientFactory: { claudeClient }, now: { now })
+        defer {
+            codex.shutdown()
+            claude.shutdown()
+        }
+        func runtime() -> AgentQuotaRuntime {
+            AgentQuotaRuntime(settings: CodexExecutableSettings(), codex: codex, claude: claude, defaults: defaults)
+        }
+        let app = runtime()
+        XCTAssertNil(app.selectedStore)
+        XCTAssertEqual(app.stores.map(\.provider), [.claude, .codex])
+        await codex.refresh()
+        await claude.refresh()
+        XCTAssertEqual(app.meterStore.provider, .codex)
+        await claude.refresh()
+        XCTAssertEqual(app.meterStore.provider, .claude)
+        app.selection = .codex
+        XCTAssertEqual(runtime().selection, .codex)
+        XCTAssertEqual(app.meterStore.menuBarText, "66%")
+        app.selection = .claude
+        XCTAssertEqual(runtime().selection, .claude)
+        await claude.refresh()
+        XCTAssertNil(app.meterStore.snapshot)
+        app.selection = nil
+        XCTAssertNil(runtime().selection)
+        XCTAssertEqual(app.meterStore.menuBarText, "66%")
+        XCTAssertEqual(codexClient.readCount, 1)
+    }
+
     func testForecastWarningIsHiddenForDisconnectedOrStaleData() async {
         let base = Date(timeIntervalSince1970: 10_000)
         var now = base
@@ -24,12 +65,14 @@ final class QuotaStoreTests: XCTestCase {
         await store.refresh()
         XCTAssertTrue(store.connectionState.isConnected)
         XCTAssertTrue(store.isSnapshotStale)
+        XCTAssertNil(store.forecastDate)
         XCTAssertNil(store.menuBarForecastWarning)
 
         now = base.addingTimeInterval(60)
         await store.refresh()
         XCTAssertFalse(store.isSnapshotStale)
         XCTAssertFalse(store.connectionState.isConnected)
+        XCTAssertNil(store.forecastDate)
         XCTAssertNil(store.menuBarForecastWarning)
         store.shutdown()
     }
@@ -242,10 +285,10 @@ final class QuotaStoreTests: XCTestCase {
     }
 }
 
-private final class FakeQuotaClient: CodexQuotaClienting, @unchecked Sendable {
-    let events: AsyncStream<CodexQuotaEvent>
+private final class FakeQuotaClient: QuotaClient, @unchecked Sendable {
+    let events: AsyncStream<QuotaEvent>
 
-    private let continuation: AsyncStream<CodexQuotaEvent>.Continuation
+    private let continuation: AsyncStream<QuotaEvent>.Continuation
     private let lock = NSLock()
     private var connectResults: [Result<Void, Error>]
     private var readResults: [Result<QuotaSnapshot, Error>]
@@ -261,7 +304,7 @@ private final class FakeQuotaClient: CodexQuotaClienting, @unchecked Sendable {
         self.connectResults = connectResults
         self.readResults = readResults
         self.readDelay = readDelay
-        let pair = AsyncStream<CodexQuotaEvent>.makeStream(bufferingPolicy: .unbounded)
+        let pair = AsyncStream<QuotaEvent>.makeStream(bufferingPolicy: .unbounded)
         events = pair.stream
         continuation = pair.continuation
     }
@@ -292,7 +335,7 @@ private final class FakeQuotaClient: CodexQuotaClienting, @unchecked Sendable {
 
     func disconnect() {}
 
-    func emit(_ event: CodexQuotaEvent) {
+    func emit(_ event: QuotaEvent) {
         continuation.yield(event)
     }
 }

@@ -6,6 +6,7 @@ enum QuotaConnectionState: Equatable, Sendable {
     case locating
     case connecting
     case connected
+    case waitingForClaude
     case retrying(seconds: Int)
     case codexMissing(String)
     case authenticationRequired(String)
@@ -23,6 +24,8 @@ enum QuotaConnectionState: Equatable, Sendable {
             return "Connecting"
         case .connected:
             return "Connected"
+        case .waitingForClaude:
+            return "Waiting for a report"
         case let .retrying(seconds):
             return "Retrying in \(seconds)s"
         case .codexMissing:
@@ -60,16 +63,17 @@ enum QuotaConnectionState: Equatable, Sendable {
 
 @MainActor
 final class QuotaStore: ObservableObject {
-    typealias ClientFactory = @MainActor () throws -> any CodexQuotaClienting
+    typealias ClientFactory = @MainActor () throws -> any QuotaClient
 
-    @Published private(set) var snapshot: QuotaSnapshot?
+    @Published private var lastSnapshot: QuotaSnapshot?
     @Published private(set) var connectionState: QuotaConnectionState = .idle
     @Published private(set) var isRefreshing = false
     @Published private(set) var currentDate: Date
 
+    let provider: QuotaProvider
     private let clientFactory: ClientFactory
     private let now: @MainActor () -> Date
-    private var client: (any CodexQuotaClienting)?
+    private var client: (any QuotaClient)?
     private var eventTask: Task<Void, Never>?
     private var reconnectTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
@@ -80,9 +84,11 @@ final class QuotaStore: ObservableObject {
     private var hasStarted = false
 
     init(
+        provider: QuotaProvider = .codex,
         clientFactory: @escaping ClientFactory,
         now: @escaping @MainActor () -> Date = Date.init
     ) {
+        self.provider = provider
         self.clientFactory = clientFactory
         self.now = now
         currentDate = now()
@@ -98,15 +104,31 @@ final class QuotaStore: ObservableObject {
         client?.disconnect()
     }
 
+    var snapshot: QuotaSnapshot? {
+        guard provider == .claude, let lastSnapshot else { return lastSnapshot }
+        // The clock can cross a reset before the file is read again.
+        let active = lastSnapshot.windows.filter { ($0.resetsAt ?? .distantPast) > currentDate }
+        guard !active.isEmpty else { return nil }
+        return QuotaSnapshot(planName: lastSnapshot.planName, windows: active, updatedAt: lastSnapshot.updatedAt)
+    }
+
     var menuBarText: String {
         snapshot?.lowestRemainingPercent.map { "\($0)%" } ?? "—"
     }
 
-    var menuBarForecastWarning: (window: QuotaWindow, forecast: QuotaExhaustionForecast)? {
-        guard connectionState.isConnected, !isSnapshotStale else {
-            return nil
+    // Measure Claude's pace only through the last observation. Elapsed time
+    // without a new report is not evidence that usage has stopped.
+    var forecastDate: Date? {
+        guard connectionState.isConnected, let snapshot else { return nil }
+        switch provider {
+        case .claude: return snapshot.updatedAt
+        case .codex: return isSnapshotStale ? nil : currentDate
         }
-        return snapshot?.forecastWarning(relativeTo: currentDate)
+    }
+
+    var menuBarForecastWarning: (window: QuotaWindow, forecast: QuotaExhaustionForecast)? {
+        guard let forecastDate else { return nil }
+        return snapshot?.forecastWarning(relativeTo: forecastDate)
     }
 
     var isSnapshotStale: Bool {
@@ -148,9 +170,10 @@ final class QuotaStore: ObservableObject {
             }
         }
 
+        let seconds = provider == .claude ? 15 : 60
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
+                try? await Task.sleep(for: .seconds(seconds))
                 guard let self, !Task.isCancelled else {
                     return
                 }
@@ -194,7 +217,7 @@ final class QuotaStore: ObservableObject {
         }
         await refresh()
 
-        guard connectionState.isConnected else {
+        guard connectionState.isConnected, provider == .codex else {
             return
         }
         let refreshedAt = now()
@@ -294,9 +317,9 @@ final class QuotaStore: ObservableObject {
     }
 
     private func connectAndRead() async throws {
-        connectionState = .locating
+        if provider == .codex { connectionState = .locating }
 
-        let activeClient: any CodexQuotaClienting
+        let activeClient: any QuotaClient
         if let client {
             activeClient = client
         } else {
@@ -306,26 +329,26 @@ final class QuotaStore: ObservableObject {
             activeClient = newClient
         }
 
-        connectionState = .connecting
+        if provider == .codex { connectionState = .connecting }
         try await activeClient.connect()
         try await readSnapshot(from: activeClient)
         connectionState = .connected
     }
 
-    private func readSnapshot(from client: any CodexQuotaClienting) async throws {
+    private func readSnapshot(from client: any QuotaClient) async throws {
         isRefreshing = true
         currentDate = now()
         defer { isRefreshing = false }
         let newSnapshot = try await client.readQuota()
-        if snapshot?.planName != newSnapshot.planName
+        if provider == .claude || snapshot?.planName != newSnapshot.planName
             || snapshot?.windows != newSnapshot.windows {
             quotaValuesUpdatedAt = newSnapshot.updatedAt
         }
-        snapshot = newSnapshot
+        lastSnapshot = newSnapshot
         currentDate = now()
     }
 
-    private func observeEvents(from client: any CodexQuotaClienting) {
+    private func observeEvents(from client: any QuotaClient) {
         eventTask?.cancel()
         let events = client.events
         eventTask = Task { [weak self] in
@@ -338,7 +361,7 @@ final class QuotaStore: ObservableObject {
         }
     }
 
-    private func handle(_ event: CodexQuotaEvent) {
+    private func handle(_ event: QuotaEvent) {
         switch event {
         case .rateLimitsUpdated:
             rollingRefreshTask?.cancel()
@@ -364,6 +387,18 @@ final class QuotaStore: ObservableObject {
 
     @discardableResult
     private func apply(_ error: Error) -> Bool {
+        if let reportError = error as? ClaudeReportError {
+            lastSnapshot = nil
+            quotaValuesUpdatedAt = nil
+            switch reportError {
+            case .waiting:
+                connectionState = .waitingForClaude
+            case .unreadable:
+                connectionState = .failed("Could not read the Claude Code report. Check the status line setup and try again.")
+            }
+            return true
+        }
+
         if let locatorError = error as? CodexLocatorError {
             connectionState = .codexMissing(locatorError.localizedDescription)
             return true

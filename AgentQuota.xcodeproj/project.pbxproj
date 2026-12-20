@@ -13,13 +13,17 @@
 		B20000000000000000000004 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* JSONValue.swift */; };
 		B20000000000000000000005 /* AppServerTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* AppServerTransport.swift */; };
 		B20000000000000000000006 /* CodexQuotaClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* CodexQuotaClient.swift */; };
+		B20000000000000000000025 /* ClaudeQuotaClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000025 /* ClaudeQuotaClient.swift */; };
+		B20000000000000000000027 /* ClaudeUsagePoller.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000027 /* ClaudeUsagePoller.swift */; };
 		B20000000000000000000007 /* QuotaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* QuotaStore.swift */; };
 		B20000000000000000000008 /* MenuBarContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* MenuBarContentView.swift */; };
+		B20000000000000000000028 /* ProviderSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000028 /* ProviderSettingsView.swift */; };
 		B20000000000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000010 /* Assets.xcassets */; };
 		B20000000000000000000011 /* QuotaModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* QuotaModelsTests.swift */; };
 		B20000000000000000000012 /* JSONRPCLineDecoderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* JSONRPCLineDecoderTests.swift */; };
 		B20000000000000000000013 /* CodexLocatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* CodexLocatorTests.swift */; };
 		B20000000000000000000014 /* CodexQuotaClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* CodexQuotaClientTests.swift */; };
+		B20000000000000000000026 /* ClaudeQuotaClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000026 /* ClaudeQuotaClientTests.swift */; };
 		B20000000000000000000015 /* QuotaStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* QuotaStoreTests.swift */; };
 		B20000000000000000000016 /* AppServerTransportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* AppServerTransportTests.swift */; };
 		B20000000000000000000017 /* AgentQuotaAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* AgentQuotaAppTests.swift */; };
@@ -45,14 +49,18 @@
 		B10000000000000000000004 /* JSONValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValue.swift; sourceTree = "<group>"; };
 		B10000000000000000000005 /* AppServerTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppServerTransport.swift; sourceTree = "<group>"; };
 		B10000000000000000000006 /* CodexQuotaClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexQuotaClient.swift; sourceTree = "<group>"; };
+		B10000000000000000000025 /* ClaudeQuotaClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeQuotaClient.swift; sourceTree = "<group>"; };
+		B10000000000000000000027 /* ClaudeUsagePoller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeUsagePoller.swift; sourceTree = "<group>"; };
 		B10000000000000000000007 /* QuotaStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaStore.swift; sourceTree = "<group>"; };
 		B10000000000000000000008 /* MenuBarContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarContentView.swift; sourceTree = "<group>"; };
+		B10000000000000000000028 /* ProviderSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderSettingsView.swift; sourceTree = "<group>"; };
 		B10000000000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B10000000000000000000010 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B10000000000000000000011 /* QuotaModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaModelsTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000012 /* JSONRPCLineDecoderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONRPCLineDecoderTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* CodexLocatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexLocatorTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* CodexQuotaClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexQuotaClientTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000026 /* ClaudeQuotaClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeQuotaClientTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000015 /* QuotaStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaStoreTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000016 /* AppServerTransportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppServerTransportTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000017 /* AgentQuotaAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentQuotaAppTests.swift; sourceTree = "<group>"; };
@@ -132,6 +140,8 @@
 				B10000000000000000000004 /* JSONValue.swift */,
 				B10000000000000000000005 /* AppServerTransport.swift */,
 				B10000000000000000000006 /* CodexQuotaClient.swift */,
+				B10000000000000000000025 /* ClaudeQuotaClient.swift */,
+				B10000000000000000000027 /* ClaudeUsagePoller.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -148,6 +158,7 @@
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000008 /* MenuBarContentView.swift */,
+				B10000000000000000000028 /* ProviderSettingsView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -168,6 +179,7 @@
 				B10000000000000000000012 /* JSONRPCLineDecoderTests.swift */,
 				B10000000000000000000013 /* CodexLocatorTests.swift */,
 				B10000000000000000000014 /* CodexQuotaClientTests.swift */,
+				B10000000000000000000026 /* ClaudeQuotaClientTests.swift */,
 				B10000000000000000000015 /* QuotaStoreTests.swift */,
 				B10000000000000000000016 /* AppServerTransportTests.swift */,
 				B10000000000000000000017 /* AgentQuotaAppTests.swift */,
@@ -314,8 +326,11 @@
 				B20000000000000000000004 /* JSONValue.swift in Sources */,
 				B20000000000000000000005 /* AppServerTransport.swift in Sources */,
 				B20000000000000000000006 /* CodexQuotaClient.swift in Sources */,
+				B20000000000000000000025 /* ClaudeQuotaClient.swift in Sources */,
+				B20000000000000000000027 /* ClaudeUsagePoller.swift in Sources */,
 				B20000000000000000000007 /* QuotaStore.swift in Sources */,
 				B20000000000000000000008 /* MenuBarContentView.swift in Sources */,
+				B20000000000000000000028 /* ProviderSettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -327,6 +342,7 @@
 				B20000000000000000000012 /* JSONRPCLineDecoderTests.swift in Sources */,
 				B20000000000000000000013 /* CodexLocatorTests.swift in Sources */,
 				B20000000000000000000014 /* CodexQuotaClientTests.swift in Sources */,
+				B20000000000000000000026 /* ClaudeQuotaClientTests.swift in Sources */,
 				B20000000000000000000015 /* QuotaStoreTests.swift in Sources */,
 				B20000000000000000000016 /* AppServerTransportTests.swift in Sources */,
 				B20000000000000000000017 /* AgentQuotaAppTests.swift in Sources */,

@@ -80,7 +80,7 @@ final class CodexQuotaClientTests: XCTestCase {
     func testRollingNotificationBecomesRefreshEvent() async throws {
         let transport = FakeAppServerTransport()
         let client = CodexQuotaClient(transport: transport)
-        let eventTask = Task { () -> CodexQuotaEvent? in
+        let eventTask = Task { () -> QuotaEvent? in
             for await event in client.events {
                 return event
             }

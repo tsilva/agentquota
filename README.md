@@ -2,7 +2,7 @@
   <img src="logo.png" alt="AgentQuota" width="280" />
   <br />
   <!-- repo-tagline:start -->
-  <strong>🤖 Know your Codex quota at a glance 📊</strong>
+  <strong>🤖 See Codex and Claude quotas at a glance 📊</strong>
   <!-- repo-tagline:end -->
 </p>
 
@@ -13,21 +13,23 @@
   <a href="https://github.com/tsilva/agentquota/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT license" /></a>
 </p>
 
-AgentQuota shows remaining Codex quota in the macOS menu bar. Open the menu
-to see individual windows, reset times, and an estimated run-out forecast.
-The app reads the installed Codex CLI and keeps quota snapshots in memory.
+AgentQuota shows your remaining Codex and Claude Code quotas in the macOS
+menu bar. Compare both providers, or choose one to see individual limits,
+reset times and a forecast based on your current pace.
 
 ## Get started
 
-1. Install the Apple Silicon DMG from [GitHub Releases](https://github.com/tsilva/agentquota/releases/latest).
-   You need macOS 26 and a current Codex CLI.
-2. Sign in using `codex login` if needed, then open AgentQuota.
-3. Click the menu-bar indicator. It shows the tightest quota window; the
-   popover shows each available window and its forecast.
+1. On an Apple silicon Mac running macOS 26 or later, download the
+   [latest DMG](https://github.com/tsilva/agentquota/releases/latest)
+   and drag AgentQuota to Applications. Claude Code support starts in v1.6.0.
+2. For Codex, install the Codex CLI and run `codex login`. For Claude, sign
+   in to Claude Code, click the **Settings** cog and [choose a trusted
+   folder](docs/usage.md#connect-claude-code) to check usage every minute.
+3. **All providers** opens by default. Select a provider to keep
+   its tightest quota window in the menu bar.
 
-Use **Settings…** to select a different Codex executable and **Retry** to
-reconnect. The [usage guide](docs/usage.md) explains forecast states,
-troubleshooting, and Xcode builds.
+Open **Settings** and expand **Codex** to change its executable. The
+[usage guide](docs/usage.md) explains forecasts, refresh timing and troubleshooting.
 
 ## License
 

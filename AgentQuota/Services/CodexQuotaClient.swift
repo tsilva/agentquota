@@ -1,11 +1,5 @@
 import Foundation
 
-enum CodexQuotaEvent: Equatable, Sendable {
-    case rateLimitsUpdated
-    case malformedResponse(String)
-    case processExited(Int32)
-}
-
 enum CodexQuotaClientError: LocalizedError, Equatable, Sendable {
     case authenticationRequired
     case unsupportedMethod
@@ -29,19 +23,12 @@ enum CodexQuotaClientError: LocalizedError, Equatable, Sendable {
     }
 }
 
-protocol CodexQuotaClienting: AnyObject, Sendable {
-    var events: AsyncStream<CodexQuotaEvent> { get }
-    func connect() async throws
-    func readQuota() async throws -> QuotaSnapshot
-    func disconnect()
-}
-
-final class CodexQuotaClient: CodexQuotaClienting, @unchecked Sendable {
-    let events: AsyncStream<CodexQuotaEvent>
+final class CodexQuotaClient: QuotaClient, @unchecked Sendable {
+    let events: AsyncStream<QuotaEvent>
 
     private let transport: any AppServerTransporting
     private let now: @Sendable () -> Date
-    private let eventContinuation: AsyncStream<CodexQuotaEvent>.Continuation
+    private let eventContinuation: AsyncStream<QuotaEvent>.Continuation
     private let stateLock = NSLock()
     private var initialized = false
     private var eventTask: Task<Void, Never>?
@@ -52,7 +39,7 @@ final class CodexQuotaClient: CodexQuotaClienting, @unchecked Sendable {
     ) {
         self.transport = transport
         self.now = now
-        let pair = AsyncStream<CodexQuotaEvent>.makeStream(bufferingPolicy: .bufferingNewest(50))
+        let pair = AsyncStream<QuotaEvent>.makeStream(bufferingPolicy: .bufferingNewest(50))
         events = pair.stream
         eventContinuation = pair.continuation
 
