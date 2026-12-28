@@ -122,7 +122,7 @@ jobs:
         run: gh release view "$RELEASE_TAG" --json url,isDraft,assets
 
       - name: Verify the published tag and DMG
-        uses: tsilva/.github/.github/actions/publish-github-package-release/verify-assets@12835a045cc6dbaecb928e9d318f076fdc236a20
+        uses: tsilva/.github/.github/actions/publish-github-package-release/verify-assets@2847031508ac85758de6089ba3f90c90989c29b7
         with:
           tag: ${{ needs.build.outputs.tag }}
           commit: ${{ inputs.ref }}
